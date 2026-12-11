@@ -1,0 +1,72 @@
+# Pre-commit hooks for TachyonPulse
+# Install: pre-commit install
+# Run: pre-commit run --all-files
+
+repos:
+  # Ruff: Fast Python linter and formatter (replaces flake8, black, isort, pyupgrade, etc.)
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.5.0
+    hooks:
+      - id: ruff
+        args: [--fix, --show-fixes]
+        types_or: [python, pyi]
+      - id: ruff-format
+        types_or: [python, pyi]
+
+  # Pyright: Static type checker
+  - repo: https://github.com/microsoft/pyright
+    rev: v1.1.344
+    hooks:
+      - id: pyright
+        additional_dependencies: ["types-psutil"]
+        args: [--project, "."]
+
+  # General hooks
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      # Basic file checks
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-toml
+      - id: check-json
+      - id: check-merge-conflict
+      - id: check-added-large-files
+      - id: debug-logger
+      - id: detect-private-key
+
+  # Ensure README renders correctly
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      - id: check-xml
+      - id: check-case-conflict
+
+  # Commit message format (Conventional Commits)
+  - repo: https://github.com/commitizen-tools/commitizen
+    rev: v3.13.0
+    hooks:
+      - id: commitizen
+        stages: [commit-msg]
+        types: [conventional-commits]
+
+  # Secrets detection
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.18.2
+    hooks:
+      - id: gitleaks
+
+  # Custom hook: Verify version consistency
+  - repo: local
+    hooks:
+      - id: version-check
+        name: Check version consistency
+        entry: bash -c 'python -c "import sys; sys.path.insert(0, \"src\"); from tachyonpulse import __version__; import tomllib; data = tomllib.load(open(\"pyproject.toml\", \"rb\")); assert data[\"project\"][\"version\"] == __version__, f\"Version mismatch: pyproject.toml={data[\"project\"][\"version\"]} vs __version__={__version__}\""'
+        language: system
+        pass_filenames: false
+        stages: [commit]
+
+# Configuration
+default_stages: [commit]
+fail_fast: false
