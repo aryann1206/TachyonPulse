@@ -14,11 +14,14 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from typing import Any
 
-from fastapi import FastAPI, Response
+from fastapi import FastAPI, Request
 from pydantic import BaseModel
 
 # Global state for memory leak simulation
 _leaky_list: list[bytes] = []
+
+# Background task tracking
+_background_tasks: set[asyncio.Task] = set()
 
 # Thread pool for sync operations
 _thread_pool = ThreadPoolExecutor(max_workers=4)
@@ -27,6 +30,7 @@ _thread_pool = ThreadPoolExecutor(max_workers=4)
 class HealthResponse(BaseModel):
     status: str
     timestamp: float
+    load_factor: float
 
 
 class ItemResponse(BaseModel):
@@ -37,9 +41,18 @@ class ItemResponse(BaseModel):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup
+    # Startup: launch background workers
+    for i in range(3):
+        task = asyncio.create_task(background_worker(f"worker-{i}"))
+        _background_tasks.add(task)
+        task.add_done_callback(_background_tasks.discard)
+
     yield
+
     # Shutdown
+    for task in _background_tasks:
+        task.cancel()
+    await asyncio.gather(*_background_tasks, return_exceptions=True)
     _thread_pool.shutdown(wait=False)
 
 
@@ -49,6 +62,30 @@ app = FastAPI(
     version="0.1.0",
     lifespan=lifespan,
 )
+
+
+# --- Background Workers ---
+
+async def background_worker(name: str):
+    """Background worker that does mixed async/sync work."""
+    while True:
+        try:
+            # Async work
+            await asyncio.sleep(random.uniform(0.1, 0.5))
+
+            # Sync work in thread pool (simulates DB call)
+            loop = asyncio.get_event_loop()
+            await loop.run_in_executor(_thread_pool, time.sleep, random.uniform(0.01, 0.05))
+
+            # CPU work
+            data = {"worker": name, "items": list(range(1000))}
+            payload = json.dumps(data).encode()
+            await loop.run_in_executor(_thread_pool, cpu_intensive_json_loads, payload)
+
+        except asyncio.CancelledError:
+            break
+        except Exception:
+            pass  # Keep worker alive
 
 
 # --- Helper functions ---
@@ -61,6 +98,9 @@ async def deep_async_chain(n: int) -> str:
 
     async def b():
         await asyncio.sleep(0.001)
+        # Mix in a sync call
+        loop = asyncio.get_event_loop()
+        await loop.run_in_executor(_thread_pool, time.sleep, 0.001)
         return await c()
 
     async def c():
@@ -88,15 +128,34 @@ def sync_blocking_sleep(duration: float) -> str:
     return f"slept for {duration}s"
 
 
+def generate_large_payload(size_mb: int) -> bytes:
+    """Generate a large JSON payload (~size_mb MB)."""
+    # Each item ~1KB, so we need size_mb * 1024 items
+    item_count = size_mb * 1024
+    data = {"items": [{"id": i, "value": "x" * 1000} for i in range(item_count)]}
+    return json.dumps(data).encode()
+
+
 # --- Routes ---
 
 @app.get("/health", response_model=HealthResponse)
-async def health() -> HealthResponse:
-    """Health check endpoint - times out under load"""
-    # Simulate occasional slow health check
-    if random.random() < 0.1:
-        await asyncio.sleep(0.5)
-    return HealthResponse(status="ok", timestamp=time.time())
+async def health(request: Request) -> HealthResponse:
+    """
+    Health check endpoint - times out under load.
+    Simulates a health check that degrades under concurrent load.
+    """
+    # Check concurrent connections (approximate via active background tasks + queue)
+    load_factor = len(_background_tasks) / 10.0 + random.uniform(0, 0.3)
+
+    # Under high load, randomly block
+    if load_factor > 0.5 and random.random() < 0.3:
+        await asyncio.sleep(random.uniform(0.5, 2.0))
+
+    # Also sometimes do sync block (BUG)
+    if random.random() < 0.05:
+        time.sleep(0.1)  # EVENT LOOP BLOCKER in health check!
+
+    return HealthResponse(status="ok", timestamp=time.time(), load_factor=load_factor)
 
 
 @app.get("/cpu", response_model=ItemResponse)
@@ -114,6 +173,22 @@ async def cpu_route(size_kb: int = 1000) -> ItemResponse:
     result = await loop.run_in_executor(_thread_pool, cpu_intensive_json_loads, payload)
 
     return ItemResponse(id=1, data=str(result), processed=True)
+
+
+@app.get("/cpu-10mb", response_model=ItemResponse)
+async def cpu_10mb_route() -> ItemResponse:
+    """
+    CPU SPIKE: Parses 10MB JSON payload in hot path.
+    This creates massive CPU usage in thread pool.
+    """
+    # Generate ~10MB payload
+    payload = generate_large_payload(10)
+
+    # Run in thread pool - this will spike CPU
+    loop = asyncio.get_event_loop()
+    result = await loop.run_in_executor(_thread_pool, cpu_intensive_json_loads, payload)
+
+    return ItemResponse(id=1, data=f"parsed 10MB: {result}", processed=True)
 
 
 @app.get("/async-sleep", response_model=ItemResponse)
@@ -186,6 +261,17 @@ async def mixed_route() -> ItemResponse:
 async def echo_route(payload: dict[str, Any]) -> dict[str, Any]:
     """Echo endpoint for load testing"""
     return {"echo": payload, "timestamp": time.time()}
+
+
+@app.get("/stats")
+async def stats() -> dict[str, Any]:
+    """Runtime stats for debugging"""
+    return {
+        "leaked_items": len(_leaky_list),
+        "leaked_kb": len(_leaky_list) * 100,
+        "background_tasks": len(_background_tasks),
+        "thread_pool_workers": _thread_pool._max_workers,
+    }
 
 
 # --- Main entry ---
