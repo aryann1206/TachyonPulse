@@ -2,6 +2,8 @@
 Tests for the compiler module (flamegraph parsing and diffing).
 """
 
+import json
+from pathlib import Path
 
 from tachyonpulse.compiler.core import FlamegraphCompiler, FoldedProfile
 
@@ -88,3 +90,183 @@ class TestDiffResult:
         compiler = FlamegraphCompiler()
         diff = compiler.diff(sample_folded_profile, removed)
         assert any("func_y" in r.function for r in diff.removed_functions)
+
+
+class TestSpeedscopeParsing:
+    """Tests for parsing speedscope JSON format."""
+
+    def test_parse_speedscope_json(self) -> None:
+        """Test parsing a speedscope JSON profile."""
+        # Create a minimal speedscope JSON
+        speedscope_data = {
+            "$schema": "https://www.speedscope.app/file-format-schema.json",
+            "type": "evented",
+            "name": "Test Profile",
+            "unit": "nanoseconds",
+            "startTime": 1000000000,
+            "endTime": 2000000000,
+            "events": [
+                {
+                    "type": "sample",
+                    "at": 1000000000,
+                    "thread": "1",
+                    "stack": [0, 1, 2]
+                },
+                {
+                    "type": "sample",
+                    "at": 1001000000,
+                    "thread": "1",
+                    "stack": [0, 1, 2]
+                },
+                {
+                    "type": "sample",
+                    "at": 1002000000,
+                    "thread": "1",
+                    "stack": [0, 1, 3]
+                }
+            ],
+            "profiles": [
+                {
+                    "type": "evented",
+                    "name": "Thread 1",
+                    "unit": "nanoseconds",
+                    "startTime": 1000000000,
+                    "endTime": 2000000000,
+                    "events": [0, 1, 2]
+                }
+            ],
+            "shared": {
+                "frames": [
+                    {"function": 0, "line": 10, "column": 0},
+                    {"function": 1, "line": 20, "column": 0},
+                    {"function": 2, "line": 30, "column": 0},
+                    {"function": 3, "line": 40, "column": 0}
+                ],
+                "functions": [
+                    {"name": "main", "file": 0},
+                    {"name": "func_a", "file": 0},
+                    {"name": "func_b", "file": 0},
+                    {"name": "func_c", "file": 0}
+                ],
+                "files": [
+                    {"name": "test.py"}
+                ]
+            }
+        }
+
+        json_text = json.dumps(speedscope_data)
+        profile = FoldedProfile.from_speedscope_json(json_text)
+
+        # Verify parsing
+        assert profile.total_samples == 3
+        assert len(profile.stacks) == 2  # Two unique stacks
+
+        # Check function totals
+        totals = profile.function_totals()
+        assert totals["main"] == 3
+        assert totals["func_a"] == 3
+        assert totals["func_b"] == 2
+        assert totals["func_c"] == 1
+
+        # Verify folded output (flamegraph.pl format is leaf-first: func_b;func_a;main)
+        folded = profile.to_folded()
+        assert "func_b;func_a;main 2" in folded
+        assert "func_c;func_a;main 1" in folded
+
+    def test_parse_speedscope_file(self, tmp_path: Path) -> None:
+        """Test parsing speedscope JSON from file."""
+        speedscope_data = {
+            "$schema": "https://www.speedscope.app/file-format-schema.json",
+            "type": "evented",
+            "name": "Test Profile",
+            "unit": "nanoseconds",
+            "startTime": 1000000000,
+            "endTime": 2000000000,
+            "events": [
+                {
+                    "type": "sample",
+                    "at": 1000000000,
+                    "thread": "1",
+                    "stack": [0, 1]
+                }
+            ],
+            "profiles": [
+                {
+                    "type": "evented",
+                    "name": "Thread 1",
+                    "unit": "nanoseconds",
+                    "startTime": 1000000000,
+                    "endTime": 2000000000,
+                    "events": [0]
+                }
+            ],
+            "shared": {
+                "frames": [
+                    {"function": 0, "line": 10, "column": 0},
+                    {"function": 1, "line": 20, "column": 0}
+                ],
+                "functions": [
+                    {"name": "main", "file": 0},
+                    {"name": "worker", "file": 0}
+                ],
+                "files": [
+                    {"name": "test.py"}
+                ]
+            }
+        }
+
+        json_file = tmp_path / "profile.speedscope.json"
+        json_file.write_text(json.dumps(speedscope_data))
+
+        profile = FoldedProfile.from_speedscope_file(json_file)
+        assert profile.total_samples == 1
+        assert len(profile.stacks) == 1
+
+    def test_top_functions(self) -> None:
+        """Test getting top N functions by sample count."""
+        speedscope_data = {
+            "$schema": "https://www.speedscope.app/file-format-schema.json",
+            "type": "evented",
+            "name": "Test Profile",
+            "unit": "nanoseconds",
+            "startTime": 1000000000,
+            "endTime": 2000000000,
+            "events": [
+                {"type": "sample", "at": 1000000000, "thread": "1", "stack": [0, 1, 2]},
+                {"type": "sample", "at": 1001000000, "thread": "1", "stack": [0, 1, 2]},
+                {"type": "sample", "at": 1002000000, "thread": "1", "stack": [0, 1, 3]},
+                {"type": "sample", "at": 1003000000, "thread": "1", "stack": [0, 1, 3]},
+                {"type": "sample", "at": 1004000000, "thread": "1", "stack": [0, 1, 4]},
+            ],
+            "profiles": [
+                {"type": "evented", "name": "Thread 1", "unit": "nanoseconds", "startTime": 1000000000, "endTime": 2000000000, "events": [0, 1, 2, 3, 4]}
+            ],
+            "shared": {
+                "frames": [
+                    {"function": 0, "line": 10, "column": 0},
+                    {"function": 1, "line": 20, "column": 0},
+                    {"function": 2, "line": 30, "column": 0},
+                    {"function": 3, "line": 40, "column": 0},
+                    {"function": 4, "line": 50, "column": 0}
+                ],
+                "functions": [
+                    {"name": "main", "file": 0},
+                    {"name": "loop", "file": 0},
+                    {"name": "func_a", "file": 0},
+                    {"name": "func_b", "file": 0},
+                    {"name": "func_c", "file": 0}
+                ],
+                "files": [{"name": "test.py"}]
+            }
+        }
+
+        json_text = json.dumps(speedscope_data)
+        profile = FoldedProfile.from_speedscope_json(json_text)
+
+        top = profile.top_functions(3)
+        # func_a and func_b have 2 samples each, func_c has 1, main and loop have 5
+        # Order is by count, then by name for ties
+        assert top[0][1] == 5  # main or loop with 5 samples
+        assert top[1][1] == 5  # main or loop with 5 samples
+        # Next should be func_a or func_b (2 samples each)
+        assert top[2][1] == 2

@@ -4,6 +4,7 @@ CLI for the compiler — parse, fold, and diff profiles.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Annotated
 
@@ -11,7 +12,7 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
-from tachyonpulse.compiler.core import FlamegraphCompiler
+from tachyonpulse.compiler.core import FlamegraphCompiler, FoldedProfile
 
 console = Console(stderr=True)
 
@@ -25,22 +26,65 @@ app = typer.Typer(
 
 @app.command()
 def parse(
-    input: Annotated[Path, typer.Argument(help="Input raw samples file")],
+    input: Annotated[Path, typer.Argument(help="Input raw samples file (speedscope JSON)")],
     output: Annotated[
         Path, typer.Option("--output", "-o", help="Output folded profile file")
     ] = Path("profile.folded"),
     top_n: Annotated[
         int, typer.Option("--top-n", help="Show top N functions by sample count")
     ] = 20,
+    show_top: Annotated[
+        bool, typer.Option("--show-top/--no-show-top", help="Display top functions table")
+    ] = True,
 ) -> None:
     """
-    Parse raw samples into folded stack format.
+    Parse raw speedscope JSON samples into folded stack format.
 
-    (Not yet implemented — will use Tachyon raw sample format)
+    Converts speedscope JSON (from tachyonpulse attach) to folded stack format
+    compatible with flamegraph.pl and speedscope.
+
+    Examples:
+        tachyonpulse compile parse profile.speedscope.json -o profile.folded
+        tachyonpulse compile parse profile.speedscope.json --top-n 10
+        tachyonpulse compile parse profile.speedscope.json --no-show-top
     """
-    console.print(f"[yellow]Parsing {input} -> {output}[/yellow]")
-    console.print("[red]Not yet implemented[/red]")
-    raise typer.Exit(1)
+    console.print(f"[bold]Parsing speedscope JSON:[/bold] {input}")
+    console.print(f"[cyan]Output:[/cyan] {output}")
+
+    if not input.exists():
+        console.print(f"[red]Input file not found: {input}[/red]")
+        raise typer.Exit(1)
+
+    try:
+        profile = FoldedProfile.from_speedscope_file(input)
+    except json.JSONDecodeError as e:
+        console.print(f"[red]Invalid JSON in input file: {e}[/red]")
+        raise typer.Exit(1)
+    except Exception as e:
+        console.print(f"[red]Failed to parse input: {e}[/red]")
+        raise typer.Exit(1)
+
+    # Write folded output
+    output.parent.mkdir(parents=True, exist_ok=True)
+    folded_text = profile.to_folded()
+    output.write_text(folded_text)
+
+    console.print(f"[green]Written {profile.total_samples:,} samples to {output}[/green]")
+    console.print(f"[green]Unique stacks: {len(profile.stacks):,}[/green]")
+
+    # Show top functions
+    if show_top and profile.total_samples > 0:
+        top_funcs = profile.top_functions(top_n)
+        if top_funcs:
+            table = Table(title=f"Top {len(top_funcs)} Functions by Sample Count", show_header=True)
+            table.add_column("Rank", justify="right", style="dim")
+            table.add_column("Function", style="cyan")
+            table.add_column("Samples", justify="right", style="bold")
+            table.add_column("Percentage", justify="right")
+            for i, (func, count) in enumerate(top_funcs, 1):
+                pct = (count / profile.total_samples) * 100
+                table.add_row(str(i), func, f"{count:,}", f"{pct:.1f}%")
+            console.print(table)
 
 
 @app.command()

@@ -4,7 +4,9 @@ Core compiler implementation — folded profile parsing and differential analysi
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -49,6 +51,64 @@ class FoldedProfile:
                 profile.total_samples += count
         return profile
 
+    @classmethod
+    def from_speedscope_json(cls, json_text: str) -> FoldedProfile:
+        """Parse speedscope JSON format and convert to folded profile."""
+        profile = cls()
+        data = json.loads(json_text)
+
+        # Build mapping from frame index to function name
+        shared = data.get("shared", {})
+        frames = shared.get("frames", [])
+        functions = shared.get("functions", [])
+        files = shared.get("files", [])
+
+        # Map frame index -> function name
+        frame_to_func: dict[int, str] = {}
+        for frame in frames:
+            func_idx = frame.get("function", 0)
+            if func_idx < len(functions):
+                func_name = functions[func_idx].get("name", "unknown")
+                frame_to_func[frame.get("function", 0)] = func_name
+
+        # Process events
+        events = data.get("events", [])
+        # We need to aggregate by stack
+        stack_counts: dict[tuple[str, ...], int] = {}
+
+        for event in events:
+            if event.get("type") != "sample":
+                continue
+            stack_indices = event.get("stack", [])
+            if not stack_indices:
+                continue
+
+            # Convert frame indices to function names (bottom-up for flamegraph)
+            # Speedscope stores frames bottom-up (root first), we need top-down for folded format
+            frame_names = []
+            for idx in stack_indices:
+                if idx in frame_to_func:
+                    frame_names.append(frame_to_func[idx])
+                else:
+                    frame_names.append(f"frame_{idx}")
+
+            # Reverse to get top-down (leaf first) for folded format
+            frame_names.reverse()
+            stack_key = tuple(frame_names)
+            stack_counts[stack_key] = stack_counts.get(stack_key, 0) + 1
+
+        # Convert to stacks
+        for stack, count in stack_counts.items():
+            profile.stacks.append(StackEntry(frames=stack, count=count))
+            profile.total_samples += count
+
+        return profile
+
+    @classmethod
+    def from_speedscope_file(cls, path: Path | str) -> FoldedProfile:
+        """Parse speedscope JSON file and convert to folded profile."""
+        return cls.from_speedscope_json(Path(path).read_text())
+
     def function_totals(self) -> dict[str, int]:
         """Return total samples per function across all stacks."""
         totals: dict[str, int] = {}
@@ -56,6 +116,11 @@ class FoldedProfile:
             for frame in entry.frames:
                 totals[frame] = totals.get(frame, 0) + entry.count
         return totals
+
+    def top_functions(self, n: int) -> list[tuple[str, int]]:
+        """Return top N functions by sample count."""
+        totals = self.function_totals()
+        return sorted(totals.items(), key=lambda x: x[1], reverse=True)[:n]
 
     def to_folded(self) -> str:
         """Convert back to folded format string."""
