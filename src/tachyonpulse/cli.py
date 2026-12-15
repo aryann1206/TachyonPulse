@@ -9,6 +9,7 @@ from typing import Annotated
 
 import typer
 from rich.console import Console
+from rich.panel import Panel
 from rich.traceback import install as install_rich_traceback
 
 from tachyonpulse import __version__
@@ -32,8 +33,19 @@ def version_callback(value: bool) -> None:
         raise typer.Exit()
 
 
-@app.callback()
+def _print_banner() -> None:
+    """Print a nice banner on startup."""
+    banner = (
+        "[bold cyan]TachyonPulse[/bold cyan] [dim]v{version}[/dim]\n"
+        "[dim]Zero-overhead production async & thread profiler[/dim]\n"
+        "[dim]Python 3.15+ Tachyon Profiler (PEP 799) + Frame Pointers (PEP 831)[/dim]"
+    ).format(version=__version__)
+    console.print(Panel(banner, border_style="cyan", padding=(0, 1)))
+
+
+@app.callback(invoke_without_command=True)
 def main(
+    ctx: typer.Context,
     version: Annotated[
         bool,
         typer.Option(
@@ -53,11 +65,43 @@ def main(
             help="Increase verbosity (repeat for more)",
         ),
     ] = 0,
+    banner: Annotated[
+        bool,
+        typer.Option("--banner/--no-banner", help="Show startup banner"),
+    ] = True,
 ) -> None:
     """
     TachyonPulse — Attach to running Python processes and profile them
     with near-zero overhead using Python 3.15's Tachyon profiler.
+
+    [bold]Commands:[/bold]
+      [cyan]attach[/cyan]    Attach to PID and sample stacks
+      [cyan]detect[/cyan]    Detect event-loop blockers
+      [cyan]compile[/cyan]   Parse, fold, and diff profiles
+      [cyan]serve[/cyan]     Start live dashboard server
+      [cyan]watch[/cyan]     Watch process health and auto-dump
+      [cyan]analyze[/cyan]   Analyze hung-process dumps
+
+    [bold]Examples:[/bold]
+      [dim]# Sample a process for 30 seconds at 1000 Hz[/dim]
+      tachyonpulse attach 12345 -d 30 -o profile.json
+
+      [dim]# Detect event-loop blockers[/dim]
+      tachyonpulse detect 12345 --threshold-ms 20
+
+      [dim]# Start live dashboard[/dim]
+      tachyonpulse serve --profile profile.folded
+
+      [dim]# Compare two profiles[/dim]
+      tachyonpulse compile diff baseline.folded current.folded
+
+    [bold]Quick Start:[/bold]
+      1. Find your target PID: [cyan]pgrep -f "uvicorn.*app"[/cyan]
+      2. Profile it: [cyan]tachyonpulse attach <PID> --duration 30[/cyan]
+      3. View results: [cyan]tachyonpulse serve --profile profile.folded[/cyan]
     """
+    if banner and ctx.invoked_subcommand is None:
+        _print_banner()
     # Verbosity handling can be added here if needed
     _ = verbose
 

@@ -12,6 +12,7 @@ import signal
 import sys
 import threading
 import time
+from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable
@@ -165,13 +166,16 @@ class BaseSampler:
         async_aware: bool = False,
         duration_sec: float | None = None,
         output_path: Path | None = None,
+        max_samples: int = 100000,
     ) -> None:
         self.pid = pid
         self.frequency_hz = frequency_hz
         self.async_aware = async_aware
         self.duration_sec = duration_sec
         self.output_path = output_path or Path("profile.samples")
-        self._samples: list[Sample] = []
+        self._max_samples = max_samples
+        # Use deque with maxlen for automatic ring buffer behavior
+        self._samples: deque[Sample] = deque(maxlen=max_samples)
         self._running = False
         self._lock = threading.Lock()
         self._stop_event = threading.Event()
@@ -224,7 +228,8 @@ class BaseSampler:
 
         self._remove_signal_handlers()
         self._flush_samples()
-        return self._samples
+        # Convert deque to list for return value
+        return list(self._samples)
 
     def _flush_samples(self) -> None:
         """Write samples to output file."""
@@ -348,8 +353,23 @@ class TachyonSampler(BaseSampler):
     This is the preferred implementation for Python 3.15+.
     """
 
-    def __init__(self, *args: object, **kwargs: object) -> None:
-        super().__init__(*args, **kwargs)
+    def __init__(
+        self,
+        pid: int,
+        frequency_hz: int = 1000,
+        async_aware: bool = False,
+        duration_sec: float | None = None,
+        output_path: Path | None = None,
+        max_samples: int = 100000,
+    ) -> None:
+        super().__init__(
+            pid=pid,
+            frequency_hz=frequency_hz,
+            async_aware=async_aware,
+            duration_sec=duration_sec,
+            output_path=output_path,
+            max_samples=max_samples,
+        )
         if not HAS_TACHYON:
             raise RuntimeError(
                 "Tachyon profiler (sys._tachyon) not available. "
@@ -459,6 +479,7 @@ class MonitoringSampler(BaseSampler):
         duration_sec: float | None = None,
         output_path: Path | None = None,
         force_monitoring: bool = False,
+        max_samples: int = 100000,
     ) -> None:
         super().__init__(
             pid=pid,
@@ -466,6 +487,7 @@ class MonitoringSampler(BaseSampler):
             async_aware=async_aware,
             duration_sec=duration_sec,
             output_path=output_path,
+            max_samples=max_samples,
         )
         self._tool_id = sys.monitoring.PROFILER_ID
         self._original_events = 0
@@ -584,6 +606,7 @@ def create_sampler(
     duration_sec: float | None = None,
     output_path: Path | None = None,
     force_monitoring: bool = False,
+    max_samples: int = 100000,
 ) -> BaseSampler:
     """
     Factory function to create the appropriate sampler.
@@ -595,6 +618,7 @@ def create_sampler(
         duration_sec: Sampling duration in seconds
         output_path: Output file path
         force_monitoring: Force use of monitoring sampler (for testing)
+        max_samples: Maximum number of samples to keep in memory (ring buffer)
 
     Returns:
         A sampler instance appropriate for the current Python version
@@ -606,6 +630,7 @@ def create_sampler(
             async_aware=async_aware,
             duration_sec=duration_sec,
             output_path=output_path,
+            max_samples=max_samples,
         )
     else:
         return MonitoringSampler(
@@ -614,6 +639,7 @@ def create_sampler(
             async_aware=async_aware,
             duration_sec=duration_sec,
             output_path=output_path,
+            max_samples=max_samples,
         )
 
 

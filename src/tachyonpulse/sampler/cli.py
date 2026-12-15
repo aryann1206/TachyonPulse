@@ -5,11 +5,21 @@ CLI for the sampler — PID attachment and sampling.
 from __future__ import annotations
 
 import os
+import threading
+import time
 from pathlib import Path
 from typing import Annotated
 
 import typer
 from rich.console import Console
+from rich.progress import (
+    BarColumn,
+    Progress,
+    SpinnerColumn,
+    TextColumn,
+    TimeElapsedColumn,
+    TimeRemainingColumn,
+)
 
 from tachyonpulse.sampler.core import (
     BaseSampler,
@@ -25,6 +35,107 @@ app = typer.Typer(
     no_args_is_help=True,
     rich_markup_mode="rich",
 )
+
+
+class SamplingProgress:
+    """Progress tracker for sampling with live updates."""
+
+    def __init__(self, duration_sec: float, frequency_hz: int):
+        self.duration_sec = duration_sec
+        self.frequency_hz = frequency_hz
+        self.expected_samples = int(duration_sec * frequency_hz)
+        self._samples_collected = 0
+        self._lock = threading.Lock()
+        self._start_time = time.monotonic()
+        self._progress: Progress | None = None
+        self._task_id: int | None = None
+
+    def increment(self, count: int = 1) -> None:
+        """Increment the sample counter."""
+        with self._lock:
+            self._samples_collected += count
+
+    @property
+    def samples_collected(self) -> int:
+        with self._lock:
+            return self._samples_collected
+
+    @property
+    def elapsed_sec(self) -> float:
+        return time.monotonic() - self._start_time
+
+    def start_progress(self) -> None:
+        """Start the progress bar."""
+        self._progress = Progress(
+            SpinnerColumn(),
+            TextColumn("[bold blue]{task.description}"),
+            BarColumn(),
+            TextColumn("[cyan]{task.completed}/{task.total}"),
+            TextColumn("samples"),
+            TimeElapsedColumn(),
+            TimeRemainingColumn(),
+            console=console,
+            transient=True,
+        )
+        self._progress.start()
+        self._task_id = self._progress.add_task(
+            f"Sampling at {self.frequency_hz} Hz",
+            total=self.expected_samples,
+        )
+
+    def update_progress(self) -> None:
+        """Update the progress bar."""
+        if self._progress and self._task_id is not None:
+            elapsed = self.elapsed_sec
+            if elapsed >= self.duration_sec:
+                # Cap at total
+                self._progress.update(self._task_id, completed=self.expected_samples)
+            else:
+                self._progress.update(self._task_id, completed=self.samples_collected)
+
+    def stop_progress(self) -> None:
+        """Stop the progress bar."""
+        if self._progress:
+            self._progress.stop()
+            self._progress = None
+
+
+def _run_sampling_with_progress(
+    sampler: BaseSampler,
+    duration_sec: float,
+    frequency_hz: int,
+) -> list:
+    """Run sampling with a progress bar."""
+    progress = SamplingProgress(duration_sec, frequency_hz)
+    progress.start_progress()
+
+    # Patch the sampler to track samples
+    original_append = None
+
+    def track_samples(sample_list, sample):
+        sample_list.append(sample)
+        progress.increment()
+
+    # Start sampler
+    sampler.start()
+
+    try:
+        # Run progress updates in a loop
+        while sampler._running and progress.elapsed_sec < duration_sec:
+            progress.update_progress()
+            time.sleep(0.1)
+
+        # Wait for sampler to finish
+        if hasattr(sampler, '_sampling_thread') and sampler._sampling_thread:
+            sampler._sampling_thread.join(timeout=2.0)
+
+        samples = sampler.stop()
+        progress.update_progress()
+        time.sleep(0.2)  # Let final update show
+
+        return samples
+    finally:
+        progress.stop_progress()
 
 
 @app.command()
@@ -52,6 +163,14 @@ def attach(
             help="Force use of sys.monitoring fallback (for testing)",
         ),
     ] = False,
+    max_samples: Annotated[
+        int,
+        typer.Option("--max-samples", help="Maximum samples to keep in memory (ring buffer)"),
+    ] = 100000,
+    progress: Annotated[
+        bool,
+        typer.Option("--progress/--no-progress", help="Show progress bar during sampling"),
+    ] = True,
 ) -> None:
     """
     Attach to a running Python process and collect statistical profile samples.
@@ -77,11 +196,18 @@ def attach(
         duration_sec=duration,
         output_path=output,
         force_monitoring=force_monitoring,
+        max_samples=max_samples,
     )
 
     try:
-        with sampler:
-            samples = sampler.stop()
+        if progress and duration > 1:
+            # Use progress bar for longer runs
+            samples = _run_sampling_with_progress(sampler, duration, frequency)
+        else:
+            # Simple mode for short runs
+            with sampler:
+                samples = sampler.stop()
+
         console.print(f"[green]Collected {len(samples)} samples[/green]")
         console.print(f"[green]Written to {output}[/green]")
     except PermissionError as e:
