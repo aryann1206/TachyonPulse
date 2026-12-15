@@ -1,0 +1,149 @@
+{
+  "baseline": {
+    "name": "baseline",
+    "duration_sec": 15.053708100000222,
+    "total_operations": 3160,
+    "successful_operations": 3160,
+    "failed_operations": 0,
+    "ops_per_sec": 209.91505740701544,
+    "latency_avg_ms": 4.732338006314294,
+    "latency_p50_ms": 4.387000000861008,
+    "latency_p95_ms": 6.7787999996653525,
+    "latency_p99_ms": 10.003299999880255,
+    "latency_max_ms": 111.20560000017576,
+    "errors": []
+  },
+  "with_profiler_1000hz": {
+    "name": "with_profiler_1000hz",
+    "duration_sec": 15.0,
+    "total_operations": 3012,
+    "successful_operations": 3012,
+    "failed_operations": 0,
+    "ops_per_sec": 200.8,
+    "latency_avg_ms": 4.9556996679819525,
+    "latency_p50_ms": 4.548799999611219,
+    "latency_p95_ms": 7.0137000002432615,
+    "latency_p99_ms": 9.055500000613392,
+    "latency_max_ms": 66.32250000075146,
+    "errors": [
+      "Exception in thread Thread-2 (duration_watcher):\r\nTraceback (most recent call last):\r\n  File \"C:\\Users\\Admin\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\threading.py\", line 1044, in _bootstrap_inner\r\n    self.run()\r\n    ~~~~~~~~^^\r\n  File \"C:\\Users\\Admin\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\threading.py\", line 995, in run\r\n    self._target(*self._args, **self._kwargs)\r\n    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\r\n  File \"C:\\Users\\Admin\\Desktop\\TachyonPulse\\src\\tachyonpulse\\sampler\\core."
+    ]
+  },
+  "with_profiler_500hz": {
+    "name": "with_profiler_500hz",
+    "duration_sec": 10.0,
+    "total_operations": 1624,
+    "successful_operations": 1624,
+    "failed_operations": 0,
+    "ops_per_sec": 162.4,
+    "latency_avg_ms": 6.134336145300568,
+    "latency_p50_ms": 5.795600000055856,
+    "latency_p95_ms": 9.858899999017012,
+    "latency_p99_ms": 11.357399998814799,
+    "latency_max_ms": 15.281900001355098,
+    "errors": [
+      "Exception in thread Thread-2 (duration_watcher):\r\nTraceback (most recent call last):\r\n  File \"C:\\Users\\Admin\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\threading.py\", line 1044, in _bootstrap_inner\r\n    self.run()\r\n    ~~~~~~~~^^\r\n  File \"C:\\Users\\Admin\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\threading.py\", line 995, in run\r\n    self._target(*self._args, **self._kwargs)\r\n    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\r\n  File \"C:\\Users\\Admin\\Desktop\\TachyonPulse\\src\\tachyonpulse\\sampler\\core."
+    ]
+  },
+  "with_profiler_2000hz": {
+    "name": "with_profiler_2000hz",
+    "duration_sec": 10.0,
+    "total_operations": 1692,
+    "successful_operations": 1692,
+    "failed_operations": 0,
+    "ops_per_sec": 169.2,
+    "latency_avg_ms": 5.874313888878868,
+    "latency_p50_ms": 5.760599999121041,
+    "latency_p95_ms": 7.402200000797166,
+    "latency_p99_ms": 9.39730000027339,
+    "latency_max_ms": 13.500000000931323,
+    "errors": [
+      "Exception in thread Thread-2 (duration_watcher):\r\nTraceback (most recent call last):\r\n  File \"C:\\Users\\Admin\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\threading.py\", line 1044, in _bootstrap_inner\r\n    self.run()\r\n    ~~~~~~~~^^\r\n  File \"C:\\Users\\Admin\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\threading.py\", line 995, in run\r\n    self._target(*self._args, **self._kwargs)\r\n    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\r\n  File \"C:\\Users\\Admin\\Desktop\\TachyonPulse\\src\\tachyonpulse\\sampler\\core."
+    ]
+  },
+  "with_profiler_500hz_overhead_percent": 22.63537356202417,
+  "with_profiler_1000hz_overhead_percent": 4.342259921517569,
+  "with_profiler_2000hz_overhead_percent": 19.395968021517803,
+  "frequency_sweep": {
+    "100hz": {
+      "name": "with_profiler_100hz",
+      "duration_sec": 5.0,
+      "total_operations": 856,
+      "successful_operations": 856,
+      "failed_operations": 0,
+      "ops_per_sec": 171.2,
+      "latency_avg_ms": 5.876151635492593,
+      "latency_p50_ms": 5.718299998989096,
+      "latency_p95_ms": 9.296700000049896,
+      "latency_p99_ms": 10.03109999874141,
+      "latency_max_ms": 12.114999999539577,
+      "errors": [
+        "Exception in thread Thread-2 (duration_watcher):\r\nTraceback (most recent call last):\r\n  File \"C:\\Users\\Admin\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\threading.py\", line 1044, in _bootstrap_inner\r\n    self.run()\r\n    ~~~~~~~~^^\r\n  File \"C:\\Users\\Admin\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\threading.py\", line 995, in run\r\n    self._target(*self._args, **self._kwargs)\r\n    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\r\n  File \"C:\\Users\\Admin\\Desktop\\TachyonPulse\\src\\tachyonpulse\\sampler\\core."
+      ]
+    },
+    "250hz": {
+      "name": "with_profiler_250hz",
+      "duration_sec": 5.0,
+      "total_operations": 840,
+      "successful_operations": 840,
+      "failed_operations": 0,
+      "ops_per_sec": 168.0,
+      "latency_avg_ms": 5.998259404802974,
+      "latency_p50_ms": 5.791699999463162,
+      "latency_p95_ms": 7.540300000982825,
+      "latency_p99_ms": 9.193699999741511,
+      "latency_max_ms": 10.153299999728915,
+      "errors": [
+        "Exception in thread Thread-2 (duration_watcher):\r\nTraceback (most recent call last):\r\n  File \"C:\\Users\\Admin\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\threading.py\", line 1044, in _bootstrap_inner\r\n    self.run()\r\n    ~~~~~~~~^^\r\n  File \"C:\\Users\\Admin\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\threading.py\", line 995, in run\r\n    self._target(*self._args, **self._kwargs)\r\n    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\r\n  File \"C:\\Users\\Admin\\Desktop\\TachyonPulse\\src\\tachyonpulse\\sampler\\core."
+      ]
+    },
+    "500hz": {
+      "name": "with_profiler_500hz",
+      "duration_sec": 5.0,
+      "total_operations": 992,
+      "successful_operations": 992,
+      "failed_operations": 0,
+      "ops_per_sec": 198.4,
+      "latency_avg_ms": 5.048925403253825,
+      "latency_p50_ms": 4.419699998834403,
+      "latency_p95_ms": 9.017899999889778,
+      "latency_p99_ms": 10.339300000850926,
+      "latency_max_ms": 14.031000000613858,
+      "errors": [
+        "Exception in thread Thread-2 (duration_watcher):\r\nTraceback (most recent call last):\r\n  File \"C:\\Users\\Admin\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\threading.py\", line 1044, in _bootstrap_inner\r\n    self.run()\r\n    ~~~~~~~~^^\r\n  File \"C:\\Users\\Admin\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\threading.py\", line 995, in run\r\n    self._target(*self._args, **self._kwargs)\r\n    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\r\n  File \"C:\\Users\\Admin\\Desktop\\TachyonPulse\\src\\tachyonpulse\\sampler\\core."
+      ]
+    },
+    "1000hz": {
+      "name": "with_profiler_1000hz",
+      "duration_sec": 5.0,
+      "total_operations": 1116,
+      "successful_operations": 1116,
+      "failed_operations": 0,
+      "ops_per_sec": 223.2,
+      "latency_avg_ms": 4.479677957016883,
+      "latency_p50_ms": 4.338800001278287,
+      "latency_p95_ms": 5.7483999989926815,
+      "latency_p99_ms": 6.509999999252614,
+      "latency_max_ms": 8.21630000064033,
+      "errors": [
+        "Exception in thread Thread-2 (duration_watcher):\r\nTraceback (most recent call last):\r\n  File \"C:\\Users\\Admin\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\threading.py\", line 1044, in _bootstrap_inner\r\n    self.run()\r\n    ~~~~~~~~^^\r\n  File \"C:\\Users\\Admin\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\threading.py\", line 995, in run\r\n    self._target(*self._args, **self._kwargs)\r\n    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\r\n  File \"C:\\Users\\Admin\\Desktop\\TachyonPulse\\src\\tachyonpulse\\sampler\\core."
+      ]
+    },
+    "2000hz": {
+      "name": "with_profiler_2000hz",
+      "duration_sec": 5.0,
+      "total_operations": 1072,
+      "successful_operations": 1072,
+      "failed_operations": 0,
+      "ops_per_sec": 214.4,
+      "latency_avg_ms": 4.6697404850335005,
+      "latency_p50_ms": 4.3566000003920635,
+      "latency_p95_ms": 6.107299999712268,
+      "latency_p99_ms": 7.667900001251837,
+      "latency_max_ms": 55.08440000085102,
+      "errors": [
+        "Exception in thread Thread-2 (duration_watcher):\r\nTraceback (most recent call last):\r\n  File \"C:\\Users\\Admin\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\threading.py\", line 1044, in _bootstrap_inner\r\n    self.run()\r\n    ~~~~~~~~^^\r\n  File \"C:\\Users\\Admin\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\threading.py\", line 995, in run\r\n    self._target(*self._args, **self._kwargs)\r\n    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\r\n  File \"C:\\Users\\Admin\\Desktop\\TachyonPulse\\src\\tachyonpulse\\sampler\\core."
+      ]
+    }
+  }
+}
